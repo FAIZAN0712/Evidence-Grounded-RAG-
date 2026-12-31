@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResearchRAG — Scientific Literature QA</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+    <!-- Login Splash Screen -->
+  <div id="loginSplash" class="login-splash">
+    <div class="login-container">
+      <div class="login-box">
+        <h1 class="login-title">🔬 ResearchRAG</h1>
+        <p class="login-subtitle">Evidence-grounded answers from your papers</p>
+        
+        <div class="login-form-section">
+          <div class="login-tabs">
+            <button class="login-tab active" data-tab="guest">Guest Mode</button>
+            <button class="login-tab" data-tab="signin">Sign In</button>
+          </div>
+          
+          <!-- Guest Tab -->
+          <div id="guestTab" class="login-tab-content active">
+            <p class="tab-description">Continue as guest to explore the system</p>
+            <button class="login-btn primary" id="guestBtn">Continue as Guest</button>
+          </div>
+          
+          <!-- Sign In Tab -->
+          <div id="signinTab" class="login-tab-content">
+            <form id="signinForm" class="login-form">
+              <div class="form-group">
+                <label for="usernameInput">Username</label>
+                <input type="text" id="usernameInput" placeholder="Enter username" required />
+              </div>
+              <div class="form-group">
+                <label for="passwordInput">Password</label>
+                <input type="password" id="passwordInput" placeholder="Enter password" required />
+              </div>
+              <button type="submit" class="login-btn primary">Sign In</button>
+            </form>
+          </div>
+        </div>
+        
+        <p class="login-note">All data stored locally in your browser</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ── SIDEBAR ── -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="logo">🔬 ResearchRAG</span>
+        <p class="tagline">Evidence-grounded answers from your papers</p>
+                <div class="theme-selector-wrapper">
+          <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+          <select id="themeSelect" class="theme-select" title="Select theme">
+  <option value="dark">Dark</option>
+  <option value="light">Light</option>
+  <option value="blue">blue</option>
+  <option value="forest">Forest</option>
+  <option value="sunset">Sunset</option>
+  <option value="cyber">Cyber Purple</option>
+  <option value="arctic">Arctic</option>
+  <option value="crimson">Crimson AI</option>
+  <option value="jarvis">JARVIS</option>
+</select>
+        </div>
+      </div>
+
+      <!-- PDF Upload Area -->
+      <div class="upload-section">
+        <p class="section-label">UPLOAD PAPER</p>
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-icon">📄</div>
+          <p class="drop-text">Drag & drop a PDF here</p>
+          <p class="drop-sub">or</p>
+          <button type="button" class="upload-btn" id="uploadBrowseBtn">Browse file</button>
+          <input type="file" id="fileInput" accept=".pdf" style="display: none;" />
+        </div>
+        <div id="uploadStatus" class="upload-status"></div>
+      </div>
+
+      <!-- Uploaded Papers List with Multi-select -->
+      <div class="papers-section">
+        <div class="papers-header">
+          <p class="section-label">LOADED PAPERS</p>
+          <button class="clear-btn" id="clearPaperBtn" title="Clear all papers">✕</button>
+        </div>
+        <div class="papers-filter">
+          <label>
+            <input type="checkbox" id="selectAllPapers" />
+            <span>Select All</span>
+          </label>
+        </div>
+        <ul class="papers-list" id="papersList">
+          <li class="no-papers">No papers uploaded yet</li>
+        </ul>
+      </div>
+
+      <!-- System Status -->
+      <div class="status-section">
+        <p class="section-label">SYSTEM STATUS</p>
+        <div class="status-row">
+          <span class="status-dot" id="ollamaDot"></span>
+          <span class="status-label">Ollama / Mistral</span>
+        </div>
+        <div class="stack-info">
+          <span class="stack-tag">FAISS</span>
+          <span class="stack-tag">MiniLM</span>
+          <span class="stack-tag">Mistral</span>
+        </div>
+      </div>
+
+      <!-- Export Chat -->
+      <div class="export-section">
+        <p class="section-label">EXPORT</p>
+        <button class="export-btn" id="exportJsonBtn">📥 JSON</button>
+        <button class="export-btn" id="exportPdfBtn">📄 PDF</button>
+      </div>
+            <!-- Chat History -->
+      <div class="history-section">
+        <div class="history-header">
+          <p class="section-label">CHAT HISTORY</p>
+          <button class="clear-history-btn" id="clearHistoryBtn" title="Clear all history">✕</button>
+        </div>
+        <ul class="history-list" id="historyList">
+          <li class="no-history">No history yet</li>
+        </ul>
+      </div>
+      
+      
+    </aside>
+
+    <!-- ── MAIN CHAT AREA ── -->
+    <main class="chat-area">
+
+            <!-- Header Bar with System Status & Logout -->
+      <div class="chat-header">
+        <div class="header-left">
+          <span class="header-logo">🔬 ResearchRAG</span>
+          <span class="header-tagline">Evidence-grounded answers from your papers</span>
+        </div>
+        <div class="header-right">
+          <div class="status-indicator">
+            <span class="status-dot" id="headerOllamaDot"></span>
+          </div>
+          <button class="logout-btn" id="logoutBtn" title="Logout">Logout</button>
+        </div>
+      </div>
+      
+               <!-- Chat Messages -->
+      <div class="messages" id="messages">
+        <div class="welcome-msg">
+          <h2>Ask anything about your papers</h2>
+          <p>Upload research PDFs on the left, then ask questions here.<br/>
+          Every answer is grounded in your documents — no hallucination.</p>
+          <div class="sample-questions">
+            <button class="sample-btn" onclick="fillQuestion('What is the self-attention mechanism?')">What is the self-attention mechanism?</button>
+            <button class="sample-btn" onclick="fillQuestion('How does BERT handle pre-training?')">How does BERT handle pre-training?</button>
+            <button class="sample-btn" onclick="fillQuestion('What is gradient descent?')">What is gradient descent?</button>
+          </div>
+        </div>
+      </div>
+      <!-- Input Bar -->
+      <div class="input-bar">
+        <div class="input-controls">
+          <label class="scope-label">
+            <input type="radio" name="scope" value="all" checked /> Ask All Papers
+          </label>
+          <label class="scope-label">
+            <input type="radio" name="scope" value="selected" /> Ask Selected
+          </label>
+        </div>
+        <div class="input-wrapper">
+          <textarea
+            id="questionInput"
+            class="question-input"
+            placeholder="Ask a question about your research papers..."
+            rows="1"
+          ></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendQuestion()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+        <p class="input-hint">Press Enter to send · Shift+Enter for new line</p>
+      </div>
+      <!-- PDF Viewer Panel (Right Side) -->
+      <div class="pdf-viewer-panel" id="pdfPanel">
+        <div class="pdf-header">
+          <span id="pdfTitle">📄 PDF Viewer</span>
+          <button id="closePdfBtn" class="close-pdf-btn">✕</button>
+        </div>
+        <iframe id="pdfViewer"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

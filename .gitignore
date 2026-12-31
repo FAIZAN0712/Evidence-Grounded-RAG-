@@ -1,0 +1,12 @@
+@"
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+embeddings/
+processed/
+get-pip.py
+*.pdf
+"@ | Set-Content -Encoding ascii .gitignore
