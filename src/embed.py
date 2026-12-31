@@ -9,7 +9,6 @@ import json
 import numpy as np
 import faiss
 from sentence_transformers import SentenceTransformer
-from tqdm import tqdm  # Progress bar
 
 # Input: chunks created by chunk.py
 CHUNKS_FILE = "processed/chunks.json"
@@ -19,8 +18,6 @@ EMBEDDINGS_FOLDER = "embeddings"
 FAISS_INDEX_FILE  = "embeddings/faiss_index.bin"
 CHUNKS_MAP_FILE   = "embeddings/chunks_map.json"
 
-# Model name — runs completely offline after first download
-# all-MiniLM-L6-v2 is small (80MB) and works great on CPU
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 
@@ -38,25 +35,13 @@ def load_chunks():
 
 
 def generate_embeddings(chunks):
-    """
-    Uses SentenceTransformer to convert each chunk's text
-    into a fixed-size vector (384 dimensions for MiniLM).
-
-    These vectors capture the "meaning" of the text so we
-    can later find similar chunks using vector similarity.
-    """
+    """Convert each chunk's text into a 384-dimensional vector."""
     print(f"\n🧠 Loading embedding model: {MODEL_NAME}")
-    print("   (First time: downloads ~80MB. After that: fully offline)\n")
-
     model = SentenceTransformer(MODEL_NAME)
 
-    # Extract just the text from each chunk
     texts = [chunk["text"] for chunk in chunks]
 
     print(f"⚙️  Generating embeddings for {len(texts)} chunks...")
-    print("   This may take 2–5 minutes on a laptop CPU...\n")
-
-    # batch_size=32 is safe for 8GB RAM laptops
     embeddings = model.encode(
         texts,
         batch_size=32,
@@ -65,26 +50,17 @@ def generate_embeddings(chunks):
     )
 
     print(f"\n✅ Embeddings shape: {embeddings.shape}")
-    # Shape: (number_of_chunks, 384)
-    # Each chunk is now a 384-dimensional vector
-
     return embeddings
 
 
 def build_faiss_index(embeddings):
-    """
-    FAISS (Facebook AI Similarity Search) stores all embeddings
-    in a structure that allows ultra-fast nearest-neighbor search.
-
-    IndexFlatL2 = Exact search using L2 (Euclidean) distance
-    This is the simplest and most accurate FAISS index type.
-    """
-    dimension = embeddings.shape[1]  # 384 for MiniLM
+    """Build an exact L2-distance FAISS index."""
+    dimension = embeddings.shape[1]
 
     print(f"\n📦 Building FAISS index (dimension={dimension})...")
 
-    index = faiss.IndexFlatL2(dimension)  # Create the index
-    index.add(embeddings)                 # Add all embeddings
+    index = faiss.IndexFlatL2(dimension)
+    index.add(embeddings)
 
     print(f"✅ FAISS index built with {index.ntotal} vectors")
     return index
@@ -94,11 +70,9 @@ def save_everything(index, chunks):
     """Save the FAISS index and chunk metadata to disk"""
     os.makedirs(EMBEDDINGS_FOLDER, exist_ok=True)
 
-    # Save FAISS index
     faiss.write_index(index, FAISS_INDEX_FILE)
     print(f"\n💾 FAISS index saved to: {FAISS_INDEX_FILE}")
 
-    # Save chunk metadata (chunk_id, paper_name, text) for retrieval
     with open(CHUNKS_MAP_FILE, "w", encoding="utf-8") as f:
         json.dump(chunks, f, indent=2, ensure_ascii=False)
     print(f"💾 Chunk map saved to: {CHUNKS_MAP_FILE}")
@@ -106,15 +80,10 @@ def save_everything(index, chunks):
 
 def add_chunks_to_index(new_chunks):
     """
-    Incrementally add new chunks to the existing FAISS index WITHOUT
-    re-embedding the whole corpus. Used by the /upload endpoint so a
-    single new PDF doesn't require rebuilding everything from scratch.
+    Add new chunks to the existing FAISS index without
+    re-embedding the whole corpus. Used by the /upload endpoint.
 
-    new_chunks: list of dicts shaped like chunk.py's output:
-        {"chunk_id": ..., "paper_name": ..., "text": ...}
-
-    Returns: (index, all_chunks) — the updated FAISS index object and
-    the full merged chunk list (existing + new).
+    Returns: (index, all_chunks)
     """
     print(f"\n🧠 Loading embedding model: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME)
@@ -128,7 +97,6 @@ def add_chunks_to_index(new_chunks):
         convert_to_numpy=True
     )
 
-    # Load existing index + chunk map if present, else start fresh
     if os.path.exists(FAISS_INDEX_FILE) and os.path.exists(CHUNKS_MAP_FILE):
         index = faiss.read_index(FAISS_INDEX_FILE)
         with open(CHUNKS_MAP_FILE, "r", encoding="utf-8") as f:
@@ -148,6 +116,25 @@ def add_chunks_to_index(new_chunks):
 
     print(f"✅ Added {len(new_chunks)} chunk(s). Index now has {index.ntotal} vectors total.")
     return index, all_chunks
+
+
+def remove_paper_from_index(paper_name):
+    """Remove one paper's chunks and vectors without re-embedding the rest."""
+    if not (os.path.exists(FAISS_INDEX_FILE) and os.path.exists(CHUNKS_MAP_FILE)):
+        return
+
+    index = faiss.read_index(FAISS_INDEX_FILE)
+    with open(CHUNKS_MAP_FILE, "r", encoding="utf-8") as f:
+        chunks = json.load(f)
+
+    keep = [i for i, c in enumerate(chunks) if c["paper_name"] != paper_name]
+    if not keep:
+        os.remove(FAISS_INDEX_FILE)
+        os.remove(CHUNKS_MAP_FILE)
+        return
+
+    vectors = np.vstack([index.reconstruct(i) for i in keep])
+    save_everything(build_faiss_index(vectors), [chunks[i] for i in keep])
 
 
 def run_embedding_pipeline():

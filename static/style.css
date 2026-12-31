@@ -456,7 +456,7 @@ body {
   overflow: hidden;
 }
 
-/* ── Question Card ── *
+/* ── Question Card ── */
 .question-card {
   background: var(--bg-card);
   border-left: 3px solid var(--accent);

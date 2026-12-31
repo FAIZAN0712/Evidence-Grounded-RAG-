@@ -11,16 +11,13 @@ import sys
 import os
 
 
-def run_step(script_path, step_name):
-    """Run a Python script as a subprocess and check for errors"""
+def run_step(module_name, step_name):
+    """Run a project module as a subprocess and check for errors"""
     print(f"\n{'='*60}")
     print(f"🚀 STEP: {step_name}")
     print(f"{'='*60}")
 
-    result = subprocess.run(
-        [sys.executable, script_path],
-        capture_output=False  # Show output in real time
-    )
+    result = subprocess.run([sys.executable, "-m", module_name])
 
     if result.returncode != 0:
         print(f"\n❌ {step_name} FAILED! Check errors above.")
@@ -32,18 +29,12 @@ def run_step(script_path, step_name):
 def check_pdfs():
     """Make sure user has put PDFs in the data/ folder"""
     data_folder = "data"
+    os.makedirs(data_folder, exist_ok=True)
     pdfs = [f for f in os.listdir(data_folder) if f.endswith(".pdf")]
 
     if not pdfs:
         print("❌ ERROR: No PDF files found in the 'data/' folder!")
-        print("\nPlease:")
-        print("  1. Download some research papers (PDFs)")
-        print("  2. Put them in the 'data/' folder")
-        print("  3. Run this script again")
-        print("\nSuggested papers to download:")
-        print("  - Attention Is All You Need (Vaswani et al., 2017)")
-        print("  - BERT: Pre-training of Deep Bidirectional Transformers (Devlin et al., 2018)")
-        print("  - Any ML/AI research papers from arxiv.org")
+        print("   Add some research paper PDFs and run this script again.")
         sys.exit(1)
 
     print(f"✅ Found {len(pdfs)} PDF(s) in data/ folder:")
@@ -59,24 +50,15 @@ if __name__ == "__main__":
 ╚══════════════════════════════════════════════════════════╝
 """)
 
-    # 0. Check PDFs exist
     check_pdfs()
-
-    # 1. Extract text from PDFs
-    run_step("src/extract.py", "PDF Text Extraction")
-
-    # 2. Chunk the text
-    run_step("src/chunk.py", "Text Chunking")
-
-    # 3. Generate embeddings + build FAISS index
-    run_step("src/embed.py", "Embedding + FAISS Index")
+    run_step("src.extract", "PDF Text Extraction")
+    run_step("src.chunk", "Text Chunking")
+    run_step("src.embed", "Embedding + FAISS Index")
 
     print("""
 ╔══════════════════════════════════════════════════════════╗
 ║  ✅ SETUP COMPLETE! Your RAG system is ready.           ║
 ║                                                          ║
-║  Now run one of:                                         ║
-║  CLI : python src/main.py                               ║
-║  UI  : streamlit run src/app.py                         ║
+║  Now run:  uvicorn src.api:app --reload --port 8000     ║
 ╚══════════════════════════════════════════════════════════╝
 """)
